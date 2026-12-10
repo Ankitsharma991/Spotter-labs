@@ -13,7 +13,8 @@ python manage.py test routing # unit + API tests (no network needed)
 ## External services
 | Purpose | Provider | Key |
 |---|---|---|
-| Geocoding + truck routing (3 alternatives) | TomTom Search / Routing API | `TOMTOM_API_KEY` (free tier) |
+| Geocoding + truck routing (3 alternatives) + traffic sections | TomTom Search / Routing API | `TOMTOM_API_KEY` (free tier) |
+| Fuel, truck stops, rest areas, EV chargers | TomTom Search Along Route API | same key |
 | Hourly forecast (wind, rain, showers, snowfall) | Open-Meteo | none |
 
 ## Pipeline (`routing/services/`)
@@ -26,6 +27,10 @@ weather_client.py batched Open-Meteo requests (100 locations/request, parallel),
 risk.py           risk table + load rules -> level (low..no_travel) and 0-1 score
 recommend.py      route summary + ranking
 heatmap.py        corridor grid (cells within 30 mi of any route) x 49 hours of risk scores
+route_line.py     mile <-> position <-> ETA along a route (same even-pace ETA as checkpoints)
+traffic.py        TomTom traffic sections -> events (jam, road works, closure, accident, hazard)
+briefing.py       weather alert stretches, hours-of-service breaks, late-night hours, checklist
+stops.py          fuel / truck stops / rest areas / EV along the route (4 parallel searches, cached 6 h)
 planner.py        orchestrates the steps above for /api/plan-route/
 ```
 
@@ -36,7 +41,16 @@ planner.py        orchestrates the steps above for /api/plan-route/
   "departure_time": "2026-12-07T08:00:00-06:00", "load_lbs": 42000, "interval_miles": 25 }
 ```
 Returns `routes[]` (geometry, summary, checkpoints with ETA/weather/level/reasons, rank,
-`recommended`), `recommended_route_id` and `recommendation_reason`.
+`recommended`), `recommended_route_id` and `recommendation_reason`. Each route also has:
+- `traffic`: `delay_minutes` and `events[]` (kind, severity, title, advice, start/end mile, delay, speed, ETA, path).
+- `briefing`: `checklist[]` (severity, title, detail), `weather_warnings[]`, `rest_breaks[]` and `late_night`.
+
+### `POST /api/route-stops/`
+```json
+{ "geometry": [[41.88, -87.63], ...], "departure_time": "...", "duration_seconds": 50100 }
+```
+Returns `stops[]` (kind `truck_stop` | `fuel` | `rest_area` | `ev`, name, brand, address, lat/lng,
+mile, ETA, detour minutes/miles, EV connectors) and `unavailable[]` (kinds whose search failed).
 
 ### `POST /api/heatmap/`
 ```json

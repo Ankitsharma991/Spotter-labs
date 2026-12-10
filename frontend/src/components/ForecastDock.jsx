@@ -52,6 +52,8 @@ export default function ForecastDock({
   routeId,
   exposure,
   truck,
+  soundOn,
+  onToggleSound,
 }) {
   const ready = status === 'success' && heatmap;
   const times = heatmap?.times;
@@ -73,6 +75,23 @@ export default function ForecastDock({
           <span className="switch-label">Weather heatmap</span>
         </label>
 
+        <button
+          type="button"
+          className={`sound-toggle${soundOn ? ' on' : ''}`}
+          onClick={onToggleSound}
+          aria-pressed={soundOn}
+          aria-label={soundOn ? 'Mute alert sounds' : 'Turn on alert sounds'}
+          title={soundOn ? 'Alert sounds on' : 'Alert sounds off'}
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path className="speaker" d="M3 8h3l4-3.5v11L6 12H3z" />
+            {soundOn ? (
+              <path className="waves" d="M13 7.5a3.5 3.5 0 0 1 0 5M15.2 5.5a6.5 6.5 0 0 1 0 9" />
+            ) : (
+              <path className="waves" d="M13.5 7.5l4 5M17.5 7.5l-4 5" />
+            )}
+          </svg>
+        </button>
         <div className="truck-status">
           {truck && truckRisk ? (
             truck.status === 'arrived' ? (

@@ -4,10 +4,13 @@ from datetime import datetime
 
 from .geo import round_point, thin_polyline
 from .geocoding import geocode
+from .briefing import build_briefing
 from .recommend import rank_routes, summarize_route
+from .route_line import RouteLine
 from .risk import assess_weather
 from .routing_client import get_route_options
 from .sampling import sample_checkpoints
+from .traffic import describe_traffic
 from .weather_client import get_forecasts
 
 MAX_GEOMETRY_POINTS = 2000  # per route, enough for a smooth line on the map
@@ -80,14 +83,19 @@ def plan_trip(origin_query, destination_query, departure: datetime, load_lbs, in
 
         summary = summarize_route(segments, option.distance_miles, option.duration_seconds)
         summaries.append(summary)
+        summary_data = summary.to_dict()
+        line = RouteLine(option.points, departure, option.duration_seconds)
+        traffic = describe_traffic(option.traffic_sections, line, option.traffic_delay_seconds)
         routes.append(
             {
                 "id": route_index,
                 "source": option.source,
                 "arrival_time": checkpoints[-1].eta.isoformat(),
-                "summary": summary.to_dict(),
+                "summary": summary_data,
                 "geometry": _simplified_geometry(option.points, option.distance_miles),
                 "checkpoints": checkpoint_data,
+                "traffic": traffic,
+                "briefing": build_briefing(checkpoint_data, summary_data, line, traffic, load_lbs),
             }
         )
 

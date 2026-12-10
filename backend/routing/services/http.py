@@ -42,8 +42,19 @@ class HttpErrorResponse(ExternalServiceError):
 
 def get_json(url, params=None, service="external API"):
     """GET a JSON document. Never includes the URL in errors (it may carry an API key)."""
+    return _request_json("GET", url, params=params, service=service)
+
+
+def post_json(url, params=None, body=None, service="external API"):
+    """POST a JSON body and return the JSON response (no automatic retries: POST may not be idempotent)."""
+    return _request_json("POST", url, params=params, body=body, service=service)
+
+
+def _request_json(method, url, params=None, body=None, service="external API"):
     try:
-        response = _get_session().get(url, params=params, timeout=settings.HTTP_TIMEOUT_SECONDS)
+        response = _get_session().request(
+            method, url, params=params, json=body, timeout=settings.HTTP_TIMEOUT_SECONDS
+        )
     except requests.Timeout:
         raise ExternalServiceError(f"{service} timed out. Please try again.")
     except requests.RequestException as exc:

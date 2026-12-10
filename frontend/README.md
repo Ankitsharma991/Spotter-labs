@@ -24,6 +24,8 @@ Vercel dashboard overrides `.env.production`.
 src/
   api/client.js            fetch wrapper: JSON, readable error messages, abort support
   hooks/useTripPlanner.js  loads the plan, then the heatmap (routes never wait for the heatmap)
+  hooks/useRouteStops.js   stops along the selected route (loaded once per route)
+  hooks/useTripAlerts.js   alerts when the simulated truck passes an event
   hooks/useDebouncedValue.js
   components/
     TripForm.jsx           inputs + client-side validation (same rules as the API)
@@ -32,11 +34,17 @@ src/
     MapView.jsx            routes with labels, risk-coloured checkpoints with popups, start/end, truck marker
     WeatherRasterLayer.jsx canvas weather layer (Leaflet ImageOverlay with a <canvas>) + hover readout
     MapStateOverlay.jsx    full-map illustrated loading screen and error screens (no route, unknown place, offline)
+    TripBriefing.jsx       checklist, "along the way" timeline, stop counts for the selected route
+    InsightsLayer.jsx      traffic stretches and icons for alerts, breaks and stops (hover for details)
+    LayerMenu.jsx          show/hide each kind of map information
+    AlertToasts.jsx        simulation alerts (critical ones pause playback)
+  utils/alertSound.js      alert chimes per severity (Web Audio API, no audio files); muted from the dock
     ForecastDock.jsx       heatmap on/off switch, 0-48h timeline, risk colour legend, truck status
     CheckpointLegend.jsx, CheckpointPopup.jsx, AppHeader.jsx, EmptyState.jsx
   utils/
     heatmapRaster.js       grid -> smooth image frames; colour scale tied to the risk table
     errors.js              turns API errors into kinds the UI handles (no-route, no-location, network, …)
+    insights.js            layers, icons, and the trip event timeline (traffic, weather, breaks)
     trip.js                truck position and risk exposure per forecast hour
     risk.js, format.js     risk colours/labels, formatting
 ```

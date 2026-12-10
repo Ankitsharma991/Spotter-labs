@@ -11,6 +11,7 @@ def api_root(request):
                 "health": "/api/health/",
                 "plan_route": "POST /api/plan-route/",
                 "heatmap": "POST /api/heatmap/",
+                "route_stops": "POST /api/route-stops/",
                 "geocode": "/api/geocode/?q=",
             },
         }

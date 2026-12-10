@@ -57,3 +57,5 @@ export const fetchHeatmap = (payload, signal) => request('/heatmap/', { method: 
 
 export const searchPlaces = (query, signal) =>
   request(`/geocode/?q=${encodeURIComponent(query)}`, { signal }).then((data) => data.results);
+
+export const fetchRouteStops = (payload, signal) => request('/route-stops/', { method: 'POST', body: payload, signal });

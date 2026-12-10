@@ -55,3 +55,14 @@ class HeatmapRequestSerializer(serializers.Serializer):
     )
     departure_time = serializers.DateTimeField()
     load_lbs = serializers.IntegerField(min_value=1, max_value=MAX_LOAD_LBS)
+
+
+class RouteStopsRequestSerializer(serializers.Serializer):
+    geometry = serializers.ListField(
+        child=LatLngField(),
+        min_length=2,
+        max_length=MAX_ROUTE_POINTS,
+        help_text="One route geometry as returned by /api/plan-route/ ([[lat, lng], ...]).",
+    )
+    departure_time = serializers.DateTimeField()
+    duration_seconds = serializers.IntegerField(min_value=1, max_value=7 * 24 * 3600)

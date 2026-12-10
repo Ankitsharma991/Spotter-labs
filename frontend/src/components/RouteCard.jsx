@@ -82,6 +82,12 @@ function RouteCard({ route, selected, onSelect }) {
         <span className="chip">
           Worst <b style={{ color: worst.color }}>{worst.label}</b>
         </span>
+        {route.traffic && (
+          <span className={`chip${route.traffic.events.some((event) => event.severity !== 'info') ? ' chip-high' : ''}`}>
+            Traffic <b>{route.traffic.delay_minutes > 0 ? `+${formatDuration(route.traffic.delay_minutes)}` : 'no delay'}</b>
+            {route.traffic.events.length > 0 && ` · ${route.traffic.events.length} event${route.traffic.events.length > 1 ? 's' : ''}`}
+          </span>
+        )}
       </div>
       {summary.unknown_miles > 0 && (
         <p className="muted small note">{formatMiles(summary.unknown_miles)} beyond the forecast window.</p>

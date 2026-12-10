@@ -10,6 +10,7 @@ Enter an origin, a destination, a departure time and a load weight. The app then
 3. Looks up the **forecast for that exact hour** at each checkpoint, and rates the risk using the wind, rain and snow thresholds and the load rules.
 4. **Recommends the best route** and explains why.
 5. Shows everything on a map: routes, checkpoints, risk levels, ETAs, route summaries, and a **weather heatmap along the trip corridor** with a **0-48 hour forecast slider**.
+6. Gives the driver a **trip briefing**: traffic, weather alerts, required rest breaks, fuel, truck stops, rest areas and EV chargers along the route, a pre-trip checklist, and **alerts during the trip simulation** as the truck reaches each point.
 
 | | |
 |---|---|
@@ -28,6 +29,7 @@ Enter an origin, a destination, a departure time and a load weight. The app then
 - [Risk rules](#risk-rules)
 - [Route recommendation](#route-recommendation)
 - [Weather heatmap and forecast slider](#weather-heatmap-and-forecast-slider)
+- [Trip briefing: traffic, alerts and stops](#trip-briefing-traffic-alerts-and-stops)
 - [Running locally](#running-locally)
 - [API overview](#api-overview)
 - [Testing](#testing)
@@ -55,8 +57,10 @@ Enter an origin, a destination, a departure time and a load weight. The app then
  │  TripForm ─► useTripPlanner ─► RouteList / RouteCard                  │
  │                    │           MapView (routes, checkpoints, truck)   │
  │                    │           WeatherRasterLayer + ForecastDock      │
+ │                    │           TripBriefing, InsightsLayer, alerts    │
  └────────────────────┼──────────────────────────────────────────────────┘
-                      │ 1. POST /api/plan-route/    2. POST /api/heatmap/
+                      │ 1. POST /api/plan-route/  2. POST /api/heatmap/
+                      │ 3. POST /api/route-stops/ (selected route)
  ┌────────────────────▼──────────── Django + DRF ─────────────────────────┐
  │  views.py ─► serializers.py (validation)                              │
  │       │                                                               │
@@ -66,14 +70,17 @@ Enter an origin, a destination, a departure time and a load weight. The app then
  │           ├──► sampling.py      (checkpoints + ETA)                   │
  │           ├──► weather_client.py ─(cache)─► Open-Meteo                │
  │           ├──► risk.py          (risk table + load rules)             │
- │           └──► recommend.py     (summary + ranking)                   │
+ │           ├──► recommend.py     (summary + ranking)                   │
+ │           ├──► traffic.py       (TomTom traffic sections → events)    │
+ │           └──► briefing.py      (weather alerts, breaks, checklist)   │
  │  heatmap.py ─► corridor grid ─► weather_client ─► risk                │
+ │  stops.py ──► TomTom Search Along Route (fuel, truck stops, rest, EV) │
  └───────────────────────────────────────────────────────────────────────┘
 ```
 
 - The backend doesn't store anything, so there are no database models. Each request runs geocoding → routes → checkpoints → weather → risk → recommendation.
 - The business rules (`risk.py`, `sampling.py`, `recommend.py`) are plain Python functions with no I/O, so they are easy to test.
-- The frontend asks for the **routes first** and the **heatmap second**, so the route results never wait for the heatmap.
+- The frontend asks for the **routes first**, then the **heatmap** and the **stops for the selected route**, so the route results never wait for them.
 
 ---
 
@@ -180,6 +187,44 @@ Routes are sorted by these keys, in order:
 
 ---
 
+## Trip briefing: traffic, alerts and stops
+
+**Traffic** (`routing_client.py`, `traffic.py`). The truck route request also asks TomTom for
+`sectionType=traffic`, so traffic costs **no extra API call**. Each traffic section becomes an event
+with a kind (jam, road works, closure, accident or hazard, from TomTom's category and TPEG cause
+codes), a severity, the delay, the speed, the stretch of road it covers and its mile and ETA. On
+the map the stretch is drawn in colour over the route, with an icon at its start.
+
+**Briefing** (`briefing.py`), computed from data the planner already has:
+- **Weather alerts:** consecutive checkpoints at Moderate or worse become one stretch (e.g. "Strong
+  winds · High, mile 340-415"), with the main hazard (wind, rain or snow, found with the same rules
+  as the risk table) and driving advice.
+- **Required breaks:** US hours-of-service rules for property-carrying drivers: a 30-minute break
+  after 8 h of driving and a 10-hour rest after 11 h. Each is placed at the mile where it falls,
+  and the UI suggests a truck stop or rest area just before it.
+- **Late-night driving:** hours driven between midnight and 6 AM local time (estimated from
+  longitude), when fatigue crashes peak.
+- **Pre-trip checklist**, most serious first: No Travel or Severe weather, chains for snow, load
+  securing for wind, road closures, traffic delay, hours-of-service limits, late-night driving,
+  heavy loads, miles beyond the forecast, and the standard pre-trip inspection.
+
+**Stops** (`stops.py`, `POST /api/route-stops/`): fuel stations, truck stops, rest areas and EV
+chargers within a 15-minute detour, from TomTom's Search Along Route API (4 searches in parallel).
+They load only for the selected route, are cached for 6 hours, and if one search fails the others
+are still shown. TomTom's distance field is not the distance along the route, so each stop is
+snapped to the route to get its mile and ETA.
+
+**In the app:**
+- A **Map layers** menu turns each kind of information on or off, with counts.
+- Hovering any icon shows its details.
+- The sidebar's **Trip briefing** has the checklist, an "Along the way" timeline (click an item to
+  fly the map there) and the number of each kind of stop.
+- **Simulation alerts:** while the forecast plays (or the slider moves forward), each event the
+  truck reaches pops up as an alert with advice. A critical alert (closure, Severe or No Travel
+  weather) pauses playback; after any other alert the truck waits 1.5 s before moving on, so there is time to read it. Each alert plays a short chime that differs by severity (one tone for info, two rising tones for a warning, an urgent four-tone bell for critical); the speaker button in the forecast panel mutes it, and the choice is remembered.
+
+---
+
 ## Running locally
 
 **Prerequisites:** Python 3.9+, Node 20.19+ (or 22.12+), and a free [TomTom API key](https://developer.tomtom.com).
@@ -224,6 +269,7 @@ More details: [backend/README.md](backend/README.md) · [frontend/README.md](fro
 |---|---|---|
 | `POST` | `/api/plan-route/` | Trip details in; 3 ranked routes out, with checkpoints (ETA, weather, level, reasons), summaries and the recommendation |
 | `POST` | `/api/heatmap/` | Route geometries in; corridor grid with risk scores for hours 0-48 out |
+| `POST` | `/api/route-stops/` | One route geometry, departure and drive time in; fuel, truck stops, rest areas and EV chargers along it out, with mile, ETA and detour |
 | `GET` | `/api/geocode/?q=` | Place suggestions for autocomplete |
 | `GET` | `/api/health/` | Health check |
 
@@ -258,7 +304,7 @@ Full request and response details are in [backend/README.md](backend/README.md#a
 ## Testing
 
 ```bash
-cd backend && python manage.py test routing     # 43 tests, no network needed
+cd backend && python manage.py test routing     # 59 tests, no network needed
 cd frontend && npm run lint && npm run build
 ```
 
@@ -269,6 +315,7 @@ The backend tests cover:
 - **Weather and heatmap:** unit conversion, nearest-hour lookup, the forecast window edges, corridor cells staying within the corridor, and 49 hours of scores.
 - **Routing client:** 3 alternatives, detour top-up with failures and repeat routes, and no-route errors.
 - **API:** a successful plan, validation errors, and an unknown location (external services are mocked).
+- **Traffic, briefing and stops:** traffic section indices across route legs, event kinds and severities, weather stretches (including the load rules), hours-of-service break placement, late-night hours, checklist order, stop snapping, de-duplication, caching and partial failures.
 
 ---
 
@@ -281,7 +328,8 @@ The backend tests cover:
 │   ├── config/               settings, urls, wsgi
 │   └── routing/
 │       ├── services/         geocoding, routing_client, sampling, weather_client,
-│       │                     risk, recommend, heatmap, planner
+│       │                     risk, recommend, heatmap, planner,
+│       │                     traffic, briefing, stops, route_line
 │       ├── serializers.py    request validation
 │       ├── views.py          API endpoints
 │       ├── exceptions.py     domain errors → JSON responses
@@ -289,8 +337,9 @@ The backend tests cover:
 └── frontend/                 React + Vite app        → frontend/README.md
     └── src/
         ├── api/              API client
-        ├── hooks/            useTripPlanner, useDebouncedValue
-        ├── components/       TripForm, RouteCard, MapView, WeatherRasterLayer, ForecastDock…
+        ├── hooks/            useTripPlanner, useRouteStops, useTripAlerts, useSidebar…
+        ├── components/       TripForm, RouteCard, MapView, WeatherRasterLayer, ForecastDock,
+        │                     TripBriefing, InsightsLayer, LayerMenu, AlertToasts…
         └── utils/            risk colours, formatting, truck position
 ```
 
@@ -298,7 +347,10 @@ The backend tests cover:
 
 ## Assumptions and limitations
 
-- **Even pace:** ETAs assume the route's total travel time is spread evenly over the distance. Rest breaks and hours-of-service limits are not modelled.
+- **Even pace:** ETAs assume the route's total travel time is spread evenly over the distance. Required breaks are shown in the briefing, but not added to the ETAs.
+- **Traffic is a snapshot:** it is what TomTom reports when the trip is planned (live incidents plus its prediction for the departure time), so it is most accurate for trips starting soon.
+- **Stops coverage:** TomTom returns at most 20 places per kind, so on long routes some stretches can show none. EV chargers are listed for completeness; they are rarely useful to a diesel truck.
+- **API usage:** each plan is 1-5 TomTom routing calls (traffic included) plus 2 geocoding calls; stops add 4 search calls per route looked at (then cached). The free tier allows about 2,500 calls a day.
 - **Forecast resolution:** the forecast is hourly, so each checkpoint uses the forecast hour closest to its ETA.
 - **Departure window:** departure must be within the next 48 hours, to match the forecast window. Very long trips can arrive beyond the 7-day forecast; those miles are counted as "no forecast" and left out of the average.
 - **Wind:** risk uses sustained wind speed, as in the brief. Gusts are shown but not scored.

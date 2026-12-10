@@ -2,10 +2,11 @@ from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import HeatmapRequestSerializer, TripRequestSerializer
+from .serializers import HeatmapRequestSerializer, RouteStopsRequestSerializer, TripRequestSerializer
 from .services.geocoding import search_places
 from .services.heatmap import build_heatmap
 from .services.planner import plan_trip
+from .services.stops import stops_along_route
 
 
 class PlanRouteView(APIView):
@@ -33,6 +34,16 @@ class HeatmapView(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         return Response(build_heatmap(data["routes"], data["departure_time"], data["load_lbs"]))
+
+
+class RouteStopsView(APIView):
+    """POST one route geometry -> fuel, truck stops, rest areas and EV chargers along it, by mile and ETA."""
+
+    def post(self, request):
+        serializer = RouteStopsRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        return Response(stops_along_route(data["geometry"], data["departure_time"], data["duration_seconds"]))
 
 
 class GeocodeView(APIView):

@@ -3,6 +3,7 @@ import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMa
 import L from 'leaflet';
 import WeatherRasterLayer from './WeatherRasterLayer';
 import CheckpointPopup from './CheckpointPopup';
+import InsightsLayer from './InsightsLayer';
 import { riskInfo, routeColor, routeLetter } from '../utils/risk';
 import { formatDuration, formatTime } from '../utils/format';
 
@@ -141,6 +142,8 @@ export default function MapView({
   showHeatmap,
   truck,
   truckTime,
+  insights,
+  focus,
 }) {
   // Draw the selected route last so it sits on top. Remounting via `key` re-adds it above the others.
   const orderedRoutes = useMemo(() => {
@@ -175,6 +178,9 @@ export default function MapView({
           onSelect={onSelectRoute}
         />
       ))}
+      {insights && (
+        <InsightsLayer route={insights.route} events={insights.events} stops={insights.stops} layers={insights.layers} />
+      )}
       {plan && (
         <>
           <Marker position={[plan.origin.lat, plan.origin.lng]} icon={START_ICON}>
@@ -193,8 +199,21 @@ export default function MapView({
         </Marker>
       )}
       <FitToRoutes plan={plan} />
+      <FlyToFocus focus={focus} />
     </MapContainer>
   );
+}
+
+const FOCUS_MIN_ZOOM = 10;
+
+/** Centres the map on a point picked elsewhere (trip briefing, alert "Show on map"). */
+function FlyToFocus({ focus }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!focus) return;
+    map.flyTo([focus.lat, focus.lng], Math.max(map.getZoom(), FOCUS_MIN_ZOOM), { duration: 0.8 });
+  }, [map, focus]);
+  return null;
 }
 
 function ZoomControl() {
