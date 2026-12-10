@@ -1,0 +1,170 @@
+:root {
+  --bg: #f1f5f9;
+  --panel: #ffffff;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --brand: #0b3b4a;
+  --accent: #2563eb;
+  --danger: #dc2626;
+  --radius: 10px;
+  --sidebar-width: 400px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+
+.muted { color: var(--muted); }
+.small { font-size: 0.8rem; }
+.error-text { color: var(--danger); }
+
+/* Layout */
+.app { display: flex; flex-direction: column; height: 100%; }
+.app-header { background: var(--brand); color: #fff; padding: 12px 20px; }
+.app-header h1 { margin: 0; font-size: 1.15rem; }
+.app-header p { margin: 2px 0 0; font-size: 0.85rem; opacity: 0.8; }
+.layout { flex: 1; display: flex; min-height: 0; }
+.sidebar {
+  width: var(--sidebar-width); flex-shrink: 0; overflow-y: auto; padding: 16px;
+  background: var(--panel); border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 16px;
+}
+.map-panel { position: relative; flex: 1; min-width: 0; }
+.map { position: absolute; inset: 0; }
+.empty-state { line-height: 1.5; font-size: 0.9rem; }
+
+/* Form */
+.trip-form { display: flex; flex-direction: column; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; position: relative; flex: 1; }
+.field label { font-size: 0.8rem; font-weight: 600; color: #334155; }
+.field input, .field select {
+  padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; width: 100%;
+}
+.field input:focus, .field select:focus { outline: 2px solid #93c5fd; border-color: var(--accent); }
+.field-row { display: flex; gap: 12px; }
+.form-error, .error-banner {
+  margin: 0; padding: 10px 12px; border-radius: 8px; font-size: 0.85rem;
+  background: #fef2f2; color: #991b1b; border: 1px solid #fecaca;
+}
+.primary-button {
+  padding: 11px; border: 0; border-radius: 8px; background: var(--accent); color: #fff;
+  font-weight: 600; cursor: pointer;
+}
+.primary-button:hover:not(:disabled) { background: #1d4ed8; }
+.primary-button:disabled { opacity: 0.6; cursor: progress; }
+.link-button {
+  background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer;
+  font-size: 0.8rem; align-self: flex-start;
+}
+
+.suggestions {
+  position: absolute; top: 100%; left: 0; right: 0; z-index: 2000; margin: 4px 0 0; padding: 4px 0;
+  list-style: none; background: #fff; border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 8px 20px rgb(15 23 42 / 0.12);
+}
+.suggestions li { padding: 8px 10px; font-size: 0.85rem; cursor: pointer; }
+.suggestions li:hover, .suggestions li.active { background: #eff6ff; }
+
+/* Routes */
+.route-list { display: flex; flex-direction: column; gap: 10px; }
+.recommendation { padding: 12px; border-radius: var(--radius); background: #f0fdf4; border: 1px solid #bbf7d0; }
+.recommendation h2 { margin: 0 0 4px; font-size: 0.9rem; color: #166534; }
+.recommendation p { margin: 0 0 4px; font-size: 0.85rem; line-height: 1.4; }
+
+.route-card {
+  text-align: left; width: 100%; padding: 12px; cursor: pointer; background: #fff;
+  border: 1px solid var(--border); border-left: 4px solid var(--route-color); border-radius: var(--radius);
+  display: flex; flex-direction: column; gap: 10px; transition: box-shadow 0.15s, border-color 0.15s;
+}
+.route-card:hover { box-shadow: 0 2px 8px rgb(15 23 42 / 0.08); }
+.route-card.selected { border-color: var(--route-color); box-shadow: 0 0 0 2px var(--route-color); }
+.route-card-header { display: flex; align-items: center; gap: 8px; }
+.route-swatch { width: 12px; height: 12px; border-radius: 3px; background: var(--route-color); }
+.rank { margin-left: auto; color: var(--muted); font-size: 0.8rem; }
+.badge { font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.badge.recommended { background: #dcfce7; color: #166534; }
+.badge.danger { background: #f3e8ff; color: #6b21a8; }
+
+.route-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.route-stats div { display: flex; flex-direction: column; }
+.stat-value { font-weight: 600; font-size: 0.9rem; }
+.stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+
+.risk-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--border); }
+.risk-bar span { height: 100%; }
+.risk-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0; }
+.risk-stats dt { font-size: 0.7rem; color: var(--muted); }
+.risk-stats dd { margin: 0; font-size: 0.85rem; font-weight: 600; }
+.route-card .small { margin: 0; }
+
+/* Map overlays */
+.map-overlay { position: absolute; z-index: 1000; pointer-events: none; }
+.map-overlay > * { pointer-events: auto; }
+.map-overlay.top-right { top: 12px; right: 12px; }
+.map-overlay.bottom { left: 50%; bottom: 24px; transform: translateX(-50%); width: min(560px, calc(100% - 24px)); }
+
+.risk-legend {
+  display: flex; flex-wrap: wrap; gap: 10px; padding: 8px 12px; font-size: 0.75rem;
+  background: rgb(255 255 255 / 0.95); border-radius: 8px; box-shadow: 0 2px 8px rgb(15 23 42 / 0.15);
+}
+.legend-item { display: flex; align-items: center; gap: 5px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+.forecast-panel {
+  padding: 10px 14px; background: rgb(255 255 255 / 0.96); border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgb(15 23 42 / 0.18);
+}
+.forecast-header { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; }
+.forecast-time { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); }
+.toggle { margin-left: auto; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.forecast-controls { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.forecast-controls input[type='range'] { flex: 1; accent-color: var(--accent); }
+.icon-button {
+  width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--accent); color: #fff;
+  cursor: pointer; font-size: 0.75rem; flex-shrink: 0;
+}
+.icon-button:disabled { background: #cbd5e1; cursor: default; }
+.slider-scale { display: flex; justify-content: space-between; padding-left: 42px; }
+
+.map-loading {
+  position: absolute; inset: 0; z-index: 1100; display: flex; flex-direction: column; gap: 12px;
+  align-items: center; justify-content: center; background: rgb(241 245 249 / 0.65); font-weight: 600;
+}
+.spinner {
+  width: 36px; height: 36px; border-radius: 50%; border: 4px solid #bfdbfe; border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Leaflet custom markers & popups */
+.endpoint-icon span {
+  display: inline-block; transform: translate(-50%, -130%); padding: 3px 8px; border-radius: 6px;
+  background: var(--brand); color: #fff; font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(15 23 42 / 0.3);
+}
+.truck-icon span {
+  display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; font-size: 18px;
+  background: #fff; border: 2px solid var(--brand); border-radius: 50%; box-shadow: 0 2px 6px rgb(15 23 42 / 0.3);
+}
+.leaflet-heatmap-layer { opacity: 0.75; }
+/* Muted basemap so routes, checkpoints and the heatmap stand out */
+.leaflet-tile-pane { filter: grayscale(0.7) brightness(1.05); }
+.checkpoint-popup { font-size: 0.8rem; min-width: 200px; }
+.popup-title { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.risk-pill { margin-left: auto; color: #fff; padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; }
+.checkpoint-popup table { margin: 6px 0; border-collapse: collapse; }
+.checkpoint-popup th { text-align: left; padding-right: 10px; color: var(--muted); font-weight: 500; }
+.reasons { margin: 4px 0 0; padding-left: 16px; }
+
+/* Small screens: stack the sidebar above the map */
+@media (max-width: 800px) {
+  .layout { flex-direction: column; }
+  .sidebar { width: 100%; max-height: 50%; border-right: 0; border-bottom: 1px solid var(--border); }
+  .map-panel { min-height: 50%; }
+  .map-overlay.top-right { display: none; }
+}
