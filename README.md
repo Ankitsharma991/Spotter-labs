@@ -13,7 +13,8 @@ Enter an origin, a destination, a departure time and a load weight. The app then
 
 | | |
 |---|---|
-| **Live app** | _TODO: add hosted URL_ |
+| **Live app** | _TODO: add frontend URL_ |
+| **Live API** | https://backend-chi-topaz-29.vercel.app/api/health/ |
 | **Walkthrough video** | _TODO: add Loom link_ |
 | **Backend docs** | [backend/README.md](backend/README.md) |
 | **Frontend docs** | [frontend/README.md](frontend/README.md) |
@@ -210,7 +211,7 @@ More details: [backend/README.md](backend/README.md) · [frontend/README.md](fro
 | backend | `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS` | Standard Django settings (set for production) |
 | backend | `CORS_ALLOWED_ORIGINS` | Frontend URL(s) allowed to call the API |
 | backend | `API_RATE_LIMIT`, `HTTP_TIMEOUT_SECONDS`, `WEATHER_CACHE_SECONDS` | Optional tuning |
-| frontend | `VITE_API_URL` | Base URL of the API |
+| frontend | `VITE_API_URL` | Base URL of the API: `.env.local` for local development, `.env.production` (committed) for production builds |
 
 ---
 

@@ -4,11 +4,20 @@
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local   # VITE_API_URL=http://localhost:8000/api
+cp .env.example .env.local   # VITE_API_URL=http://localhost:8000/api (local API)
 npm run dev                  # http://localhost:5173
 npm run build                # production build in dist/
 npm run lint
 ```
+
+## Environment
+| File | Used by | `VITE_API_URL` |
+|---|---|---|
+| `.env.local` (gitignored) | `npm run dev` | your local API, e.g. `http://localhost:8000/api` |
+| `.env.production` (committed) | `npm run build` / Vercel | `https://backend-chi-topaz-29.vercel.app/api` |
+
+The value is baked in at build time, so redeploy after changing it. A `VITE_API_URL` set in the
+Vercel dashboard overrides `.env.production`.
 
 ## Structure
 ```
