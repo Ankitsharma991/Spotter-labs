@@ -53,7 +53,7 @@ Errors use `{"error": "<code>", "detail": "<message>"}` (400 location not found,
 ## Rules & assumptions
 - **Band boundaries:** each band's lower bound is inclusive (35 mph is High; 0.25 in/hr rain is High).
   Rain/snow No Travel is strictly `> 1.00` / `> 3.0` in/hr, so exactly 1.00 in/hr is Severe.
-- **Load rules:** ≥55 mph is No Travel; 45–54 mph with >30,000 lb is No Travel; 35–44 mph with >40,000 lb is Severe.
+- **Load rules:** ≥55 mph is No Travel; 45-54 mph with >30,000 lb is No Travel; 35-44 mph with >40,000 lb is Severe.
 - **Rain rate** = Open-Meteo `rain + showers` for the hour; **snow** = `snowfall` (in/hr).
   Wind uses sustained 10 m wind speed (gusts are returned for display only).
 - **ETA** at a checkpoint = departure + total travel time × (miles covered / route miles).
@@ -63,4 +63,4 @@ Errors use `{"error": "<code>", "detail": "<message>"}` (400 location not found,
 - **Ranking:** No Travel miles → Severe miles → High miles → avg risk → travel time.
   If every route has No Travel miles, the recommendation includes a warning.
 - **Departure** must be within the next 48 hours (the forecast window). The heatmap's hour 0 is the departure hour.
-- Load is limited to 1–80,000 lb (US federal gross weight limit).
+- Load is limited to 1-80,000 lb (US federal gross weight limit).

@@ -9,7 +9,7 @@ Enter an origin, a destination, a departure time and a load weight. The app then
 2. Places **weather checkpoints every 10, 25 or 50 miles**, and works out when the truck will reach each one.
 3. Looks up the **forecast for that exact hour** at each checkpoint, and rates the risk using the wind, rain and snow thresholds and the load rules.
 4. **Recommends the best route** and explains why.
-5. Shows everything on a map: routes, checkpoints, risk levels, ETAs, route summaries, and a **weather heatmap along the trip corridor** with a **0–48 hour forecast slider**.
+5. Shows everything on a map: routes, checkpoints, risk levels, ETAs, route summaries, and a **weather heatmap along the trip corridor** with a **0-48 hour forecast slider**.
 
 | | |
 |---|---|
@@ -119,16 +119,16 @@ Each condition is classified separately. The checkpoint's level is the **worst o
 
 | Condition | Low | Moderate | High | Severe | No Travel |
 |---|---|---|---|---|---|
-| Wind | < 25 mph | 25–34 | 35–44 | 45–54 | ≥ 55 mph |
-| Rain | < 0.10 in/hr | 0.10–0.25 | 0.25–0.50 | 0.50–1.00 | > 1.00 |
-| Snow | < 0.5 in/hr | 0.5–1.0 | 1.0–2.0 | 2.0–3.0 | > 3.0 |
+| Wind | < 25 mph | 25-34 | 35-44 | 45-54 | ≥ 55 mph |
+| Rain | < 0.10 in/hr | 0.10-0.25 | 0.25-0.50 | 0.50-1.00 | > 1.00 |
+| Snow | < 0.5 in/hr | 0.5-1.0 | 1.0-2.0 | 2.0-3.0 | > 3.0 |
 
 **Load rules**, applied to wind:
 - ≥ 55 mph → **No Travel** for any load
-- 45–54 mph with a load over 30,000 lb → **No Travel**
-- 35–44 mph with a load over 40,000 lb → **Severe**
+- 45-54 mph with a load over 30,000 lb → **No Travel**
+- 35-44 mph with a load over 40,000 lb → **Severe**
 
-**Boundaries:** the table bands touch, for example "0.10–0.25" and "0.25–0.50", so a rule is needed for values exactly on an edge.
+**Boundaries:** the table bands touch, for example "0.10-0.25" and "0.25-0.50", so a rule is needed for values exactly on an edge.
 - Each band's **lower bound is inclusive**: 35 mph is High, and 0.25 in/hr of rain is High.
 - The rain and snow No Travel bands are written as strictly greater (`> 1.00`, `> 3.0`), so exactly 1.00 in/hr of rain is still **Severe**.
 
@@ -158,7 +158,7 @@ Routes are sorted by these keys, in order:
 
 **Backend** (`heatmap.py`):
 1. Lay a grid over the routes, and keep only cells **within 30 miles of any route** (the trip corridor).
-2. Choose the grid spacing (5–40 mi) from the trip length, so a long trip stays at about 400 cells or fewer.
+2. Choose the grid spacing (5-40 mi) from the trip length, so a long trip stays at about 400 cells or fewer.
 3. Fetch hourly weather for every cell, using the same batched and cached client as the checkpoints.
 4. Return a risk score from 0 to 1 for **each of the 49 hours** (departure hour +0 … +48 h) in a single response.
 
@@ -219,7 +219,7 @@ More details: [backend/README.md](backend/README.md) · [frontend/README.md](fro
 | Method | Endpoint | Description |
 |---|---|---|
 | `POST` | `/api/plan-route/` | Trip details in; 3 ranked routes out, with checkpoints (ETA, weather, level, reasons), summaries and the recommendation |
-| `POST` | `/api/heatmap/` | Route geometries in; corridor grid with risk scores for hours 0–48 out |
+| `POST` | `/api/heatmap/` | Route geometries in; corridor grid with risk scores for hours 0-48 out |
 | `GET` | `/api/geocode/?q=` | Place suggestions for autocomplete |
 | `GET` | `/api/health/` | Health check |
 
