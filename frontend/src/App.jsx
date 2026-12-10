@@ -1,23 +1,38 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import AppHeader from './components/AppHeader';
 import TripForm from './components/TripForm';
 import RouteList from './components/RouteList';
+import EmptyState, { LoadingCards } from './components/EmptyState';
 import MapView from './components/MapView';
-import ForecastSlider from './components/ForecastSlider';
-import RiskLegend from './components/RiskLegend';
+import ForecastDock from './components/ForecastDock';
+import CheckpointLegend from './components/CheckpointLegend';
+import MapStateOverlay from './components/MapStateOverlay';
 import { useTripPlanner } from './hooks/useTripPlanner';
-import { MIN_HEAT_INTENSITY } from './utils/risk';
-import { truckPositionAt } from './utils/trip';
+import { useSidebar } from './hooks/useSidebar';
+import { focusTripForm } from './utils/focus';
+import { etaHourByCell, HEAT_METRICS } from './utils/heatmapRaster';
+import { exposureByHour, truckStateAt } from './utils/trip';
 
-const PLAY_STEP_MS = 600;
+const PLAY_STEP_MS = 500;
 
 export default function App() {
-  const { plan, heatmap, status, heatmapStatus, error, planTrip } = useTripPlanner();
+  const { plan, heatmap, status, heatmapStatus, error, request, planTrip, retryPlan, retryHeatmap } = useTripPlanner();
   const [selectedRouteId, setSelectedRouteId] = useState(null);
   // Forecast slider position per route: a route seen for the first time starts at hour 0,
   // and going back to a route restores the hour it was left at.
   const [hourByRoute, setHourByRoute] = useState({});
   const [playing, setPlaying] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(true);
+  // 'eta': heatmap shows each area when the truck passes it (matches checkpoint colours).
+  // 'hour': heatmap shows the whole corridor at the slider's forecast hour.
+  const [heatMode, setHeatMode] = useState('eta');
+  const sidebar = useSidebar();
+
+  // "Edit trip" from the map: bring the panel back first, then focus the form once it is visible.
+  const editTrip = useCallback(() => {
+    sidebar.expand();
+    requestAnimationFrame(() => requestAnimationFrame(focusTripForm));
+  }, [sidebar]);
 
   // Until the user picks a route, the recommended one is selected.
   const activeRouteId = selectedRouteId ?? plan?.recommended_route_id ?? null;
@@ -33,32 +48,26 @@ export default function App() {
     [activeRouteId],
   );
 
-  const selectRoute = (routeId) => {
-    if (routeId === activeRouteId) return;
-    setPlaying(false); // the animation belongs to the route that was playing
-    setSelectedRouteId(routeId);
-  };
+  const selectRoute = useCallback(
+    (routeId) => {
+      if (routeId === activeRouteId) return;
+      setPlaying(false); // the animation belongs to the route that was playing
+      setSelectedRouteId(routeId);
+    },
+    [activeRouteId],
+  );
 
   const handlePlanTrip = (request) => {
     setSelectedRouteId(null);
     setHourByRoute({});
     setPlaying(false);
+    setHeatMode('eta');
     planTrip(request);
   };
 
-  // Precompute heat points for every hour once, so moving the slider is just an array lookup.
-  const heatFrames = useMemo(() => {
-    if (!heatmap) return null;
-    return heatmap.scores.map((hourScores) =>
-      heatmap.points.flatMap(([lat, lng], i) =>
-        hourScores[i] === null ? [] : [[lat, lng, Math.max(hourScores[i], MIN_HEAT_INTENSITY)]],
-      ),
-    );
-  }, [heatmap]);
-
-  const lastHour = heatFrames ? heatFrames.length - 1 : 0;
+  const lastHour = heatmap ? heatmap.times.length - 1 : 0;
   // The animation stops by itself at the last forecast hour.
-  const isPlaying = playing && heatFrames !== null && hour < lastHour;
+  const isPlaying = playing && heatmap !== null && hour < lastHour;
 
   useEffect(() => {
     if (!isPlaying) return undefined;
@@ -72,75 +81,107 @@ export default function App() {
       return;
     }
     if (hour >= lastHour) setHour(0);
+    setHeatMode('hour'); // animating the forecast means watching the corridor change hour by hour
     setPlaying(true);
   };
 
-  const sliderTime = heatmap?.times[hour];
   const selectedRoute = plan?.routes.find((route) => route.id === activeRouteId);
+  const sliderTime = heatmap?.times[hour];
   const truck = useMemo(
-    () => (selectedRoute && sliderTime ? truckPositionAt(selectedRoute.checkpoints, sliderTime) : null),
+    () => (selectedRoute && sliderTime ? truckStateAt(selectedRoute.checkpoints, sliderTime) : null),
     [selectedRoute, sliderTime],
   );
+  const exposure = useMemo(
+    () => (selectedRoute && heatmap ? exposureByHour(selectedRoute.checkpoints, heatmap.times) : []),
+    [selectedRoute, heatmap],
+  );
+
+  const cellHours = useMemo(() => (heatmap && plan ? etaHourByCell(heatmap, plan.routes) : null), [heatmap, plan]);
 
   const loading = status === 'loading';
+  // Plan-level failures get the full-map illustrated screen; form validation errors only the banner.
+  const mapBlocked = loading || (error !== null && error.kind !== 'invalid');
 
   return (
     <div className="app">
-      <header className="app-header">
-        <h1>Weather-Aware Truck Routing</h1>
-        <p>Compare truck routes by forecast weather risk along the way, adjusted for your load.</p>
-      </header>
+      <AppHeader />
 
-      <main className="layout">
-        <aside className="sidebar">
-          <TripForm onSubmit={handlePlanTrip} loading={loading} />
-          {error && <div className="error-banner" role="alert">{error}</div>}
-          {plan && !loading && (
-            <RouteList plan={plan} selectedRouteId={activeRouteId} onSelect={selectRoute} />
+      <main className={`layout${sidebar.collapsed ? ' sidebar-collapsed' : ''}`}>
+        <aside id="trip-panel" className="sidebar" inert={sidebar.collapsed} aria-label="Trip planner and routes">
+          <section className="panel">
+            <h2 className="panel-title">Plan a trip</h2>
+            <TripForm onSubmit={handlePlanTrip} loading={loading} />
+          </section>
+          {error && (
+            <div className="error-banner" role={error.kind === 'invalid' ? 'alert' : undefined}>
+              <strong>Couldn't plan this trip.</strong> {error.message}
+            </div>
           )}
-          {!plan && !loading && !error && (
-            <p className="muted empty-state">
-              Enter a trip to compare 3 truck routes. Weather is checked at each checkpoint for the time the truck
-              is expected to get there.
-            </p>
-          )}
+          {loading && <LoadingCards />}
+          {plan && !loading && <RouteList plan={plan} selectedRouteId={activeRouteId} onSelect={selectRoute} />}
+          {!plan && !loading && <EmptyState />}
         </aside>
 
-        <section className="map-panel">
+        <section className="map-panel" aria-busy={loading}>
+          {sidebar.canCollapse && (
+            <button
+              type="button"
+              className="sidebar-toggle"
+              onClick={sidebar.toggle}
+              aria-controls="trip-panel"
+              aria-expanded={!sidebar.collapsed}
+              aria-label={sidebar.collapsed ? 'Show side panel' : 'Collapse side panel'}
+              title={sidebar.collapsed ? 'Show side panel' : 'Collapse side panel'}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M10 3 5 8l5 5" />
+              </svg>
+            </button>
+          )}
           <MapView
             plan={plan}
             selectedRouteId={activeRouteId}
             onSelectRoute={selectRoute}
-            heatPoints={heatFrames?.[hour]}
-            heatStepMiles={heatmap?.step_miles}
+            heatmap={heatmap}
+            heatMetric={HEAT_METRICS.risk}
+            heatMode={heatMode}
+            cellHours={cellHours}
+            hour={hour}
             showHeatmap={showHeatmap}
             truck={truck}
             truckTime={sliderTime}
           />
-          <div className="map-overlay top-right">
-            <RiskLegend />
-          </div>
-          {plan && (
+          {plan && !mapBlocked && (
+            <div className="map-overlay top-right">
+              <CheckpointLegend />
+            </div>
+          )}
+          <MapStateOverlay loading={loading} error={error} request={request} onRetry={retryPlan} onEditTrip={editTrip} />
+          {plan && !mapBlocked && (
             <div className="map-overlay bottom">
-              <ForecastSlider
-                times={heatmap?.times}
+              <ForecastDock
+                heatmap={heatmap}
+                status={heatmapStatus}
+                onRetry={retryHeatmap}
                 hour={hour}
-                onChange={(value) => {
+                onHourChange={(value) => {
                   setPlaying(false);
+                  setHeatMode('hour'); // scrubbing the slider means "show me the corridor at this hour"
                   setHour(value);
+                }}
+                heatMode={heatMode}
+                onHeatModeChange={(mode) => {
+                  if (mode === 'eta') setPlaying(false);
+                  setHeatMode(mode);
                 }}
                 playing={isPlaying}
                 onTogglePlay={togglePlay}
                 showHeatmap={showHeatmap}
                 onToggleHeatmap={setShowHeatmap}
-                status={heatmapStatus}
+                routeId={activeRouteId}
+                exposure={exposure}
+                truck={truck}
               />
-            </div>
-          )}
-          {loading && (
-            <div className="map-loading" role="status">
-              <div className="spinner" />
-              Finding routes and checking the weather…
             </div>
           )}
         </section>

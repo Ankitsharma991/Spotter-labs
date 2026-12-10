@@ -49,12 +49,19 @@ class CorridorGridTests(SimpleTestCase):
     def test_cells_stay_inside_corridor_and_under_limit(self):
         # ~700 mile diagonal route
         route = [(35 + i * 0.07, -100 + i * 0.07) for i in range(101)]
-        cells, step = corridor_grid([route], corridor_miles=30)
-        self.assertGreater(len(cells), 20)
-        self.assertLessEqual(len(cells), MAX_CELLS)
-        for cell in cells:
-            nearest = min(haversine_miles(cell, p) for p in route)
-            self.assertLessEqual(nearest, 30 + step)
+        grid = corridor_grid([route], corridor_miles=30)
+        self.assertGreater(len(grid.cells), 20)
+        self.assertLessEqual(len(grid.cells), MAX_CELLS)
+        for point in grid.points:
+            nearest = min(haversine_miles(point, p) for p in route)
+            self.assertLessEqual(nearest, 30 + grid.step_miles)
+
+    def test_cells_sit_on_a_regular_lattice(self):
+        route = [(40 + i * 0.05, -95 + i * 0.05) for i in range(41)]
+        grid = corridor_grid([route])
+        for (i, j), (lat, lng) in zip(grid.cells, grid.points):
+            self.assertAlmostEqual(lat, grid.origin_lat + i * grid.lat_step)
+            self.assertAlmostEqual(lng, grid.origin_lng + j * grid.lng_step)
 
 
 class BuildHeatmapTests(SimpleTestCase):
@@ -68,3 +75,7 @@ class BuildHeatmapTests(SimpleTestCase):
         self.assertEqual(len(result["scores"][0]), len(result["points"]))
         # 50 mph + 35,000 lb is No Travel -> max intensity
         self.assertEqual(result["scores"][0][0], 1.0)
+        # Raw values and grid layout for the frontend raster
+        self.assertEqual(result["wind"][0][0], 50.0)
+        self.assertEqual(len(result["cells"]), len(result["points"]))
+        self.assertEqual(set(result["grid"]), {"origin", "lat_step", "lng_step"})

@@ -13,7 +13,7 @@ Enter an origin, a destination, a departure time and a load weight. The app then
 
 | | |
 |---|---|
-| **Live app** | _TODO: add frontend URL_ |
+| **Live app** | https://spotter-labs-sigma.vercel.app |
 | **Live API** | https://backend-chi-topaz-29.vercel.app/api/health/ |
 | **Walkthrough video** | _TODO: add Loom link_ |
 | **Backend docs** | [backend/README.md](backend/README.md) |
@@ -40,7 +40,7 @@ Enter an origin, a destination, a departure time and a load weight. The app then
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 19, Vite, Leaflet + react-leaflet, leaflet.heat |
+| Frontend | React 19, Vite, Leaflet + react-leaflet, custom canvas weather layer |
 | Backend | Python, Django 4.2 LTS, Django REST Framework |
 | Routing and geocoding | [TomTom Routing and Search APIs](https://developer.tomtom.com): truck travel mode, vehicle weight, alternative routes |
 | Weather | [Open-Meteo](https://open-meteo.com): hourly forecast, no API key needed |
@@ -54,7 +54,7 @@ Enter an origin, a destination, a departure time and a load weight. The app then
  ┌──────────────────────────── React (Vite) ─────────────────────────────┐
  │  TripForm ─► useTripPlanner ─► RouteList / RouteCard                  │
  │                    │           MapView (routes, checkpoints, truck)   │
- │                    │           HeatmapLayer + ForecastSlider          │
+ │                    │           WeatherRasterLayer + ForecastDock      │
  └────────────────────┼──────────────────────────────────────────────────┘
                       │ 1. POST /api/plan-route/    2. POST /api/heatmap/
  ┌────────────────────▼──────────── Django + DRF ─────────────────────────┐
@@ -159,16 +159,19 @@ Routes are sorted by these keys, in order:
 
 **Backend** (`heatmap.py`):
 1. Lay a grid over the routes, and keep only cells **within 30 miles of any route** (the trip corridor).
-2. Choose the grid spacing (5-40 mi) from the trip length, so a long trip stays at about 400 cells or fewer.
+2. Choose the grid spacing (5–40 mi) from the trip length, so a trip stays at 300 cells or fewer. Open-Meteo counts every location as one API call, so this keeps a heatmap well inside the free tier's per-minute limit.
 3. Fetch hourly weather for every cell, using the same batched and cached client as the checkpoints.
-4. Return a risk score from 0 to 1 for **each of the 49 hours** (departure hour +0 … +48 h) in a single response.
+4. For **each of the 49 hours** (departure hour +0 … +48 h), return the risk score (0–1) and the raw wind, rain and snow values. Everything comes back in a single response, together with the grid layout (origin, step and cell indices).
 
-**Frontend:**
-- The 49 per-hour point arrays are built **once**. Moving the slider only swaps the data in the existing `leaflet.heat` canvas layer, and the layer redraws on the next animation frame. There are no network calls and no re-rendering of map layers while you drag.
-- The size of each heat point is calculated from the grid spacing at the current zoom, so the corridor looks continuous at every zoom level.
-- Heatmap colours use the same bands as the risk table.
-- A 🚚 marker shows **where the truck will be on the selected route** at the slider time, so the driver can see the weather they will actually drive into.
-- The slider has play/pause and a toggle to hide the heatmap.
+**Frontend** (`utils/heatmapRaster.js`, `WeatherRasterLayer.jsx`):
+- **A smooth field, not blobs.** The grid becomes a small image with 4 pixels per cell, interpolated between cell centres. The image rows are spaced to match the map's Web Mercator projection, so the colours line up with the map. Leaflet stretches the image over the corridor, and cells outside it fade out softly.
+- **One layer, one control.** The heatmap shows the risk level (including the load rules) with the same colours as the checkpoints, so yellow, orange, red and purple always mean Moderate, High, Severe and No Travel. Inside the Low band the colour still shifts from pale to green, so calm and breezy areas look different. The only control is an on/off switch; the raw wind, rain and snow values are in the hover readout.
+- **Matches the checkpoints by default.** Each area is coloured for the hour the truck passes it. Moving the slider or pressing play shows the whole corridor at that hour instead, and a "Match checkpoints" link switches back.
+- **Always clear when it's on.** Calm weather shows as a solid pale-green corridor, and a switch with a matching colour legend sits in the forecast dock.
+- **Hover readout:** shows the actual forecast at the cursor (risk level, wind, rain, snow) for the selected hour.
+- **Fast slider.** All 49 hours are drawn once. Moving the slider copies the ready frame into the canvas, with no network calls and no image decoding.
+- **Timeline linked to the trip.** The slider track is coloured with the risk the truck meets on the selected route at each hour, and turns grey once it has arrived. A 🚚 marker and a status line show where the truck is at the slider time.
+- **Saved position per route.** Each route keeps its own slider hour, and the slider has play/pause.
 
 **Measured** (Chicago → Denver, about 1,000 mi, 3 routes):
 - Routes appear in about 7 s; TomTom's routing call alone takes about 4 s.
@@ -287,7 +290,7 @@ The backend tests cover:
     └── src/
         ├── api/              API client
         ├── hooks/            useTripPlanner, useDebouncedValue
-        ├── components/       TripForm, RouteCard, MapView, HeatmapLayer, ForecastSlider…
+        ├── components/       TripForm, RouteCard, MapView, WeatherRasterLayer, ForecastDock…
         └── utils/            risk colours, formatting, truck position
 ```
 

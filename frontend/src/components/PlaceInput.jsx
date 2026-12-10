@@ -4,8 +4,12 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue';
 
 const MIN_QUERY_LENGTH = 3;
 
-/** Text input with place suggestions from the geocoding endpoint. */
-export default function PlaceInput({ id, label, value, onChange, placeholder, disabled }) {
+/**
+ * Text input with place suggestions from the geocoding endpoint.
+ * onCommit(value) fires when the user is done with the field: a suggestion was picked or the
+ * field lost focus. Half-typed text ("Chi") is never committed while the user is still typing.
+ */
+export default function PlaceInput({ id, label, value, onChange, onCommit, placeholder, disabled }) {
   const [suggestions, setSuggestions] = useState([]);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -26,6 +30,7 @@ export default function PlaceInput({ id, label, value, onChange, placeholder, di
 
   const choose = (place) => {
     onChange(place.name);
+    onCommit?.(place.name);
     setOpen(false);
     setSuggestions([]);
   };
@@ -66,7 +71,10 @@ export default function PlaceInput({ id, label, value, onChange, placeholder, di
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onBlur={(event) => {
+          onCommit?.(event.target.value);
+          setTimeout(() => setOpen(false), 150);
+        }}
         onKeyDown={handleKeyDown}
         required
       />
